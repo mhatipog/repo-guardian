@@ -22,6 +22,9 @@ from .pr_bridge import (PrRefused, validate as validate_pr, submit as submit_pr,
 from .workflow_approval import (WorkflowApprovalRefused,
                                 validate as validate_workflow_approval,
                                 approve as approve_fork_workflows)
+from .workflow_enable import (WorkflowEnableRefused, FIELDS as WORKFLOW_ENABLE_FIELDS,
+                              validate as validate_workflow_enable,
+                              enable as enable_fork_workflow)
 from .issue_bridge import IssueRefused, validate as validate_issue, submit as submit_issue
 from .comment_bridge import CommentRefused, validate as validate_comment, submit as submit_comment
 from .security_report_bridge import (
@@ -87,6 +90,7 @@ def parse_intent(body):
     action = value.get("action")
     fields = {
         "status": {"version", "action"},
+        "enable_fork_workflow": WORKFLOW_ENABLE_FIELDS,
         "approve_fork_workflows": {"version", "action", "repo", "expected_repo_id", "pr_number",
                                    "expected_pr_author", "expected_head_sha", "run_ids",
                                    "expected_workflow_paths", "acknowledge_untrusted_code_execution"},
@@ -121,6 +125,11 @@ def parse_intent(body):
         raise Refused("Invalid action or unsupported JSON fields")
     if action == "status":
         pass
+    elif action == "enable_fork_workflow":
+        try:
+            validate_workflow_enable(value, OWNER)
+        except WorkflowEnableRefused as e:
+            raise Refused(str(e)) from None
     elif action == "approve_fork_workflows":
         try:
             validate_workflow_approval(value, OWNER)
@@ -298,6 +307,11 @@ class Control:
 
     def execute(self, value):
         action = value["action"]
+        if action == "enable_fork_workflow":
+            try:
+                return enable_fork_workflow(value, self.admin, OWNER)
+            except WorkflowEnableRefused as e:
+                raise Refused(str(e)) from None
         if action == "approve_fork_workflows":
             try:
                 return approve_fork_workflows(value, self.admin, OWNER)
