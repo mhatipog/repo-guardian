@@ -35,6 +35,9 @@ from .media_bridge import (MediaRefused, MediaPending, validate as validate_medi
                            assemble as assemble_media, stage as stage_media,
                            verify_staged)
 
+from .secret_provision import (SecretRefused, FIELDS as SECRET_FIELDS,
+                               validate as validate_secret, status as secret_status)
+
 API = "https://api.github.com"
 OWNER = os.getenv("RG_OWNER", "mhatipog")
 CONTROL_REPO = OWNER + "/repo-guardian-control"
@@ -90,6 +93,7 @@ def parse_intent(body):
     action = value.get("action")
     fields = {
         "status": {"version", "action"},
+        "secret_status": SECRET_FIELDS,
         "enable_fork_workflow": WORKFLOW_ENABLE_FIELDS,
         "approve_fork_workflows": {"version", "action", "repo", "expected_repo_id", "pr_number",
                                    "expected_pr_author", "expected_head_sha", "run_ids",
@@ -125,6 +129,11 @@ def parse_intent(body):
         raise Refused("Invalid action or unsupported JSON fields")
     if action == "status":
         pass
+    elif action == "secret_status":
+        try:
+            validate_secret(value, OWNER)
+        except SecretRefused as e:
+            raise Refused(str(e)) from None
     elif action == "enable_fork_workflow":
         try:
             validate_workflow_enable(value, OWNER)
@@ -307,6 +316,12 @@ class Control:
 
     def execute(self, value):
         action = value["action"]
+        if action == "secret_status":
+            try:
+                present = secret_status(value, self.admin, OWNER)
+            except SecretRefused as e:
+                raise Refused(str(e)) from None
+            return "Repository Actions secret " + value["name"] + " on " + value["repo"] + ": " + ("present" if present else "missing")
         if action == "enable_fork_workflow":
             try:
                 return enable_fork_workflow(value, self.admin, OWNER)
