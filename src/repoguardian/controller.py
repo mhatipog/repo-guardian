@@ -38,6 +38,8 @@ from .media_bridge import (MediaRefused, MediaPending, validate as validate_medi
 from .secret_provision import (SecretRefused, FIELDS as SECRET_FIELDS,
                                validate as validate_secret, status as secret_status)
 
+from .transfer import validate_transfer, transfer_repo
+
 API = "https://api.github.com"
 OWNER = os.getenv("RG_OWNER", "mhatipog")
 CONTROL_REPO = OWNER + "/repo-guardian-control"
@@ -104,6 +106,8 @@ def parse_intent(body):
         "private_copy": {"version", "action", "source", "name", "at"},
         "create_repo": {"version", "action", "name", "visibility", "description", "at"},
         "fork": {"version", "action", "source", "name", "at"},
+        "transfer_repo": {"version", "action", "repo", "target_org", "expected_repo_id",
+                          "expected_org_id", "expected_visibility"},
         "rename_fork": {"version", "action", "repo", "name", "expected_repo_id",
                         "expected_parent", "description"},
         "open_pr": {"version", "action", "fork", "upstream", "head", "base",
@@ -199,6 +203,8 @@ def parse_intent(body):
             raise Refused("Forking own account repositories is not supported in v0.2")
         if not isinstance(value.get("name"), str) or not NAME.fullmatch(value["name"]):
             raise Refused("Specify a valid destination fork name")
+    elif action == "transfer_repo":
+        validate_transfer(value, OWNER)
     elif action == "rename_fork":
         full = safe_repo(value.get("repo"))
         if full.split("/")[0].lower() != OWNER.lower():
@@ -332,6 +338,8 @@ class Control:
                 return approve_fork_workflows(value, self.admin, OWNER)
             except WorkflowApprovalRefused as e:
                 raise Refused(str(e)) from None
+        if action == "transfer_repo":
+            return transfer_repo(value, self.admin, OWNER)
         if action == "rename_fork":
             old = value["repo"]
             new = old.split("/")[0] + "/" + value["name"]
