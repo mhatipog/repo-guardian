@@ -5,8 +5,7 @@ import re
 import time
 
 
-def validate_transfer(value, owner):
-    from .controller import Refused
+def validate_transfer(value, owner, Refused):
     repo = value.get("repo")
     org = value.get("target_org")
     if (not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}", repo)
@@ -28,9 +27,8 @@ def validate_transfer(value, owner):
         raise Refused("Destination organization is not explicitly allowlisted by the controller")
 
 
-def transfer_repo(value, admin, owner):
-    from .controller import Refused
-    validate_transfer(value, owner)
+def transfer_repo(value, admin, owner, Refused):
+    validate_transfer(value, owner, Refused)
     source = value["repo"]
     org = value["target_org"]
     dest = org + "/" + source.split("/")[1]

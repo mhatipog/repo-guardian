@@ -204,7 +204,7 @@ def parse_intent(body):
         if not isinstance(value.get("name"), str) or not NAME.fullmatch(value["name"]):
             raise Refused("Specify a valid destination fork name")
     elif action == "transfer_repo":
-        validate_transfer(value, OWNER)
+        validate_transfer(value, OWNER, Refused)
     elif action == "rename_fork":
         full = safe_repo(value.get("repo"))
         if full.split("/")[0].lower() != OWNER.lower():
@@ -339,7 +339,7 @@ class Control:
             except WorkflowApprovalRefused as e:
                 raise Refused(str(e)) from None
         if action == "transfer_repo":
-            return transfer_repo(value, self.admin, OWNER)
+            return transfer_repo(value, self.admin, OWNER, Refused)
         if action == "rename_fork":
             old = value["repo"]
             new = old.split("/")[0] + "/" + value["name"]
